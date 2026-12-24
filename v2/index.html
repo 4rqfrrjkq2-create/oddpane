@@ -139,7 +139,8 @@ let ST=null,busy=0;
 function ev(w){w=(w||'').toUpperCase();if(/(^|\s)[+-]?TS/.test(w))return 6;if(/SN|SG|PL|GS/.test(w))return 4;const r=w.split(/\s+/).find(x=>/RA|DZ|UP/.test(x)&&!/^VC/.test(x));if(r)return r[0]==='+'?3:/^-|DZ/.test(r)?1:2;return/(^|\s)(FZ)?FG/.test(w)?5:0}
 async function load(){const my=++busy,p=pos();try{ST=ST||await(await fetch('stations.json')).json();
   const n=ST.map(s=>{const dx=((s[2]-p.lon+540)%360-180)*Math.cos(p.lat*R),dy=s[1]-p.lat;return[dx*dx+dy*dy,s]}).filter(a=>a[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,8);
-  if(!n.length)return;const r=await fetch(API+n.map(a=>a[1][0]).join('&station='));if(!r.ok)return;const j=await r.json();if(my!==busy)return;
+  if(!n.length)return;let j=null;for(let k=0;k<4&&!j;k++){if(k)await new Promise(y=>setTimeout(y,1200*k));if(my!==busy)return;const c=new AbortController(),z=setTimeout(()=>c.abort(),7000);try{const r=await fetch(API+n.map(a=>a[1][0]).join('&station='),{signal:c.signal});if(r.ok)j=await r.json()}catch(e){}clearTimeout(z)}
+  if(!j||my!==busy)return;
   const L=[];for(const x of j.data){const t=Date.parse(x.utc_valid)/1000;if(!t||x.tmpf==null)continue;const sk=[x.skyc1,x.skyc2,x.skyc3,x.skyc4].filter(Boolean),raw=x.raw||'';
     if(!sk.length&&!/CAVOK|NCD|NSC|CLR|SKC/.test(raw))continue;L.push([x.lat,x.lon,Math.max(0,...sk.map(k=>OK[k.trim()]??0)),ev(x.wxcodes),(x.tmpf-32)/1.8,x.sknt||0,x.station,t])}
   if(L.length){data={t:Date.now()/1000,s:L};store.set('wx',data);tgt=null}}catch(e){}label()}
