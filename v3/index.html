@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Oddpane</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:">
+<link rel="icon" href="data:,"><meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Oddpane"><meta name="theme-color" content="#000">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;background:#0b0705;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;font:17px/1.4 -apple-system,system-ui,sans-serif;color:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.2s}.hazir canvas{opacity:1}
+button{font:inherit;color:inherit;border:0;background:rgba(20,14,10,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:14px;padding:12px 20px;min-height:46px}
+#kart{position:fixed;left:50%;bottom:max(7vh,28px);transform:translateX(-50%);width:min(430px,88vw);text-align:center;transition:opacity .6s}.basladi #kart{opacity:0;pointer-events:none}
+#ac{display:block;width:100%;font-size:21px;font-weight:600;background:#fff;color:#1b120c;padding:16px}#gz{margin:12px auto;font-size:15px;background:rgba(20,14,10,.72);border-radius:12px;padding:9px 14px;text-wrap:balance}#elle{font-size:15px}
+#ust{position:fixed;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));display:flex;gap:10px;opacity:0;pointer-events:none;transition:opacity .5s}.basladi.acik #ust{opacity:1;pointer-events:auto}
+#sec{position:fixed;right:16px;top:74px;display:none;flex-direction:column;gap:8px;min-width:250px}#sec.v{display:flex}.basladi:not(.acik) #sec{display:none}#sec button{text-align:left}#sec .s{outline:2px solid #fff}#sec button:disabled{opacity:.75}#sec small{display:block;opacity:.85;font-size:13px}
+#ipucu{position:fixed;left:50%;top:max(22px,env(safe-area-inset-top));transform:translateX(-50%);max-width:min(560px,86vw);background:rgba(20,14,10,.62);border-radius:12px;padding:10px 18px;text-align:center;opacity:0;transition:opacity .5s;pointer-events:none}#ipucu.v{opacity:1}
+.sade #kart,.sade #ust,.sade #ipucu,.sade #sec{display:none!important}
+</style></head><body><canvas id="c"></canvas>
+<div id="kart"><button id="ac"></button><p id="gz"></p><button id="elle"></button></div>
+<div id="ust"><button id="or"></button><button id="de"></button></div><div id="sec"></div><div id="ipucu" role="status"></div>
+<script type="module" src="pencere.min.js"></script></body></html>
