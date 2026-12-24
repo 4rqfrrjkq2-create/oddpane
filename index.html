@@ -67,7 +67,7 @@ vec4 city(vec2 p){vec2 u=vec2((p.x+1.1)/2.2,(p.y-H0)/.4297);if(u.x<0.||u.x>1.||u
   vec3 hz=mix(uH,uZ,.18)+uS*.12*exp(-abs(p.x-uSp.x)*2.5)*uSp.z;
   return vec4(mix(c,hz,clamp(b.b*.62+uFog*(.35+b.b),0.,.96)),a.a);}
 vec4 cloud(vec2 p){float y=p.y-H0;if(y<0.)return vec4(0);float k=1./(y+.16);
-  vec2 q=vec2(p.x*k*1.15,k*1.5)+vec2(uT*.006*(.6+uWind),uT*.0015);
+  vec2 q=vec2(p.x*k*1.15,k*1.5)+vec2(uT*.006*(.6+uWind),uT*.0015);q+=.45*vec2(ns(q*1.3+3.7),ns(q*1.3+19.1))-.22;
   float f=fb(q),th=mix(.64,.30,uCl),d=sm(th,th+.24,f),g=fb(q+vec2((uSp.x-p.x)*.22,-.16));
   float s=clamp((f-g)*2.2+.55,0.,1.),oc=sm(.75,1.,uCl);d=mix(d,1.,oc*.85)*sm(-.02,.07,y);
   vec3 b=mix(uA*.95,uH,.35),c=mix(b*.62,b*1.12+uS*.42,s);
@@ -108,10 +108,10 @@ void main(){
     vec4 a=spr(vec2(q.x*dir+.5,q.y+.06),kd,l);c=mix(c,a.rgb,a.a);}
   for(int i=0;i<6;i++){float f=float(i),a=uT*(.10+.02*f)+f*1.7;
     vec2 q=(p-vec2(.08+.28*sin(a*.7+f),H0+.30+.07*sin(a*1.3)+f*.015))/(.008+.0012*f);float w=abs(q.x);
-    float y=w*.7*sin(uT*(5.+f*.6)+f*2.)*.6+.5*w*(1.-w);c=mix(c,uA*.40,sm(.20*(1.15-w),.05,abs(q.y-y))*step(w,1.)*.85*uDay);}
-  if(uRain>.01){for(int i=0;i<3;i++){float f=float(i);vec2 q=vec2((p.x+p.y*.10*(1.+uWind))*(70.+45.*f),p.y*(2.6-f*.4)+uT*(3.2-f*.5));
+    float y=w*.7*sin(uT*(5.+f*.6)+f*2.)*.6+.5*w*(1.-w);c=mix(c,uA*.40,sm(.07+.15*(1.-min(w,1.)),.02,abs(q.y-y))*step(w,1.)*.85*uDay);}
+  if(uRain>.01){for(int i=0;i<3;i++){float f=float(i);vec2 q=vec2((p.x+p.y*.10*(1.+uWind))*(110.+60.*f),p.y*(2.6-f*.4)+uT*(3.2-f*.5));
     float id=floor(q.x);float yy=fract(q.y+h2(vec2(id,f))*9.);float on=step(1.-.55*uRain,h2(vec2(id,f+floor(q.y+h2(vec2(id,f))*9.))));
-    c+=on*sm(0.,.06,yy)*sm(.22,.08,yy)*sm(.5,.15,abs(fract(q.x)-.5))*(uA+.04)*.17;}}
+    c+=on*sm(0.,.06,yy)*sm(.22,.08,yy)*sm(.5,.15,abs(fract(q.x)-.5))*(uA+.04)*.12;}}
   o=vec4(c,1.);
 }</script>
 
@@ -129,7 +129,7 @@ void main(){vec2 uv=gl_FragCoord.xy/uR;vec3 c;
   if(uRain>.01){vec2 p=vec2(uv.x*uR.x/uR.y,uv.y);vec3 a=stat(p,30.,uT),b=stat(p+4.7,52.,uT*1.3);vec4 s=slide(p,uT);
     float cl=clamp(a.z+b.z+s.z+s.w,0.,1.);vec2 of=(a.xy*2.6+b.xy*2.2+s.xy*2.4);float l=1.9*uRain*(1.-cl);vec2 e=1.6/uR*exp2(l);
     vec2 u=uv-of*vec2(uR.y/uR.x,1.)*2.;
-    c=(textureLod(uTx,u,l).rgb*2.+textureLod(uTx,u+vec2(e.x,0),l).rgb+textureLod(uTx,u-vec2(e.x,0),l).rgb+textureLod(uTx,u+vec2(0,e.y),l).rgb+textureLod(uTx,u-vec2(0,e.y),l).rgb)/6.;
+    c=textureLod(uTx,u,l).rgb*2.;for(int i=0;i<8;i++){float an=float(i)*.7854+.3;c+=textureLod(uTx,u+vec2(cos(an),sin(an))*e*1.5,l).rgb;}c/=10.;
     float m=max(a.z,max(b.z,s.z));c*=1.+.22*m*sm(-.02,.02,(a.y+b.y+s.y));}
   else c=textureLod(uTx,uv,0.).rgb;
   vec2 v=uv-.5;c*=1.-dot(v,v)*.34;c=c/(1.+max(c-.82,0.)*.9);
@@ -171,10 +171,10 @@ function weather(){if(mW==='clear')return{c:.06,r:0,f:0,w:.3};if(mW==='cloudy')r
 
 /* ---- targets ---- */
 const EL=[-18,-8,-3,1,8,25],PAL={
- Z:[[.010,.017,.045],[.045,.075,.20],[.13,.19,.40],[.26,.37,.60],[.31,.50,.76],[.24,.47,.80]],
- H:[[.030,.042,.085],[.20,.17,.28],[.78,.42,.32],[.97,.61,.36],[.92,.80,.65],[.74,.85,.93]],
+ Z:[[.018,.030,.078],[.045,.075,.20],[.13,.19,.40],[.26,.37,.60],[.31,.50,.76],[.24,.47,.80]],
+ H:[[.060,.086,.160],[.20,.17,.28],[.78,.42,.32],[.97,.61,.36],[.92,.80,.65],[.74,.85,.93]],
  S:[[0,0,0],[0,0,0],[.25,.09,.05],[.95,.42,.18],[1.1,.80,.52],[1.12,1.03,.90]],
- A:[[.040,.055,.105],[.10,.12,.22],[.26,.26,.36],[.40,.40,.46],[.50,.54,.60],[.54,.60,.68]]};
+ A:[[.090,.115,.195],[.10,.12,.22],[.26,.26,.36],[.40,.40,.46],[.50,.54,.60],[.54,.60,.68]]};
 const mix=(a,b,t)=>a+(b-a)*t,st=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
 const pal=(k,e)=>{let i=0;while(i<EL.length-2&&e>EL[i+1])i++;const t=Math.min(1,Math.max(0,(e-EL[i])/(EL[i+1]-EL[i])));return PAL[k][i].map((v,j)=>mix(v,PAL[k][i+1][j],t))};
 function target(){const p=pos(),a=astro(Date.now(),p.lat,p.lon),w=weather();let e=a.s.el,az=a.s.az,m=a.m,k=a.k;
@@ -182,8 +182,8 @@ function target(){const p=pos(),a=astro(Date.now(),p.lat,p.lon),w=weather();let 
   let Z=pal('Z',e),H=pal('H',e),S=pal('S',e),A=pal('A',e);
   const ov=st(.5,1,w.c),g=(Z.reduce((x,y)=>x+y)+H.reduce((x,y)=>x+y))/6*(1-.2*w.r),cool=[.95,1,1.07];
   Z=Z.map((v,i)=>mix(v,g*.82*cool[i],ov*.92));H=H.map((v,i)=>mix(v,g*1.06*cool[i],ov*.80));S=S.map(v=>v*(1-.93*ov));A=A.map((v,i)=>mix(v,g*.80*cool[i],ov*.6));
-  let r=((az-255+540)%360)-180;const el=e*R,rr=r*R,front=-Math.cos(rr)*Math.cos(el);const vis=Math.abs(r)<80?1:0;
-  let mr=((m.az-255+540)%360)-180;const mv=(Math.abs(mr)<70&&m.el>-1&&e<3)?st(3,-6,e):0;
+  let r=((az-255+540)%360)-180;const el=e*R,rr=r*R,front=-Math.cos(rr)*Math.cos(el);const vis=Math.abs(r)<80?1-ov*.9:0;
+  let mr=((m.az-255+540)%360)-180;const mv=(Math.abs(mr)<70&&m.el>-1&&e<3)?st(3,-6,e)*(1-ov):0;
   return{Z,H,S,A,L:[Math.sin(rr)*Math.cos(el),Math.max(0,Math.sin(el)),front],Sp:[r*.6/45,.36+e/40,vis],Mp:[mr*.6/45,.36+m.el/40,mv,k],
     Cl:[w.c],Rain:[w.r],Fog:[w.f],Wind:[w.w],Lit:[Math.max(st(5,-4,e),ov*.30)],Star:[st(-7,-15,e)*(1-w.c)],Day:[st(0,6,e)*(1-w.r)]}}
 
@@ -233,7 +233,7 @@ function drawCity(){const W=4096,H=800,px=W/2.2,P=pad(W,H),X=u=>(u+1.1)*px,Y=v=>
     K.dome(x,b+s*.742,s*.325,s*.235,LEAD.map(k=>k*1.04),z);K.rect(x-s*.005,b+s*.965,s*.010,s*.075,[.80,.66,.30],.5,z);
     K.dome(x,b+s*.47,s*.335,s*.205,LEAD.map(k=>k*.95),z-.02);
     for(let i=-2;i<=2;i++)K.win(x+i*s*.10-s*.011,b+s*.485,s*.022,s*.055,.7);
-    for(const q of[-1,1]){K.cyl(x+q*s*.255-s*.10,b+s*.24,s*.20,s*.17,W1,z-.02);K.dome(x+q*s*.255,b+s*.41,s*.105,s*.085,LEAD,z-.02)}
+    for(const q of[-1,1]){K.cyl(x+q*s*.255-s*.10,b,s*.20,s*.41,W1,z-.02);K.dome(x+q*s*.255,b+s*.41,s*.105,s*.085,LEAD,z-.02)}
     K.cyl(x-s*.135,b,s*.27,s*.37,W1.map(k=>k*1.05),z-.03);K.dome(x,b+s*.37,s*.140,s*.105,LEAD,z-.03);
     for(const h of[.10,.24])for(let i=-1;i<=1;i++)K.win(x+i*s*.075-s*.013,b+s*h,s*.026,s*.075,.9)};
   hs(-.30,.086,.185);
@@ -264,7 +264,7 @@ function drawCity(){const W=4096,H=800,px=W/2.2,P=pad(W,H),X=u=>(u+1.1)*px,Y=v=>
   wall(-1.1,.205,.10,STONE.map(k=>k*.98));wall(.345,1.1,.09,STONE.map(k=>k*.92));
   for(let i=0;i<260;i++){const u=rnd()<.62?rr(-1.1,.222):rr(.332,1.1);K.ball(u,rr(-.002,.002),rr(.002,.005),rr(.0015,.0032),[.36,.34,.30].map(k=>k*rr(.7,1.2)),.08)}
   // moored masts at the mouth of the Horn
-  for(let i=0;i<9;i++){const u=rr(.232,.322),h=rr(.020,.036);K.ball(u,.0015,.0095,.0030,WOOD.map(k=>k*.8),.42);K.rect(u-.0005,.002,.0010,h,WOOD,.5,.42);K.rect(u-.006,.002+h*.72,.012,.0010,WOOD,.5,.42)}
+  for(let i=0;i<9;i++){const u=rr(.232,.322),h=rr(.020,.036);K.ball(u,.0015,.0110,.0048,WOOD.map(k=>k*.6),.28);K.rect(u-.0008,.002,.0016,h,WOOD,.5,.28);K.rect(u-.006,.002+h*.72,.012,.0010,WOOD,.5,.42)}
   P.A.globalCompositeOperation='source-atop';for(let i=0;i<26000;i++){P.A.fillStyle=rnd()<.5?'rgba(0,0,0,.09)':'rgba(255,240,215,.08)';P.A.fillRect(rnd()*W,H-rnd()*rnd()*560,rr(1,5),rr(1,3))}
   return P}
 function drawShips(){const P=pad(1024,512),f=o=>kit(P,u=>(u+o)*512,v=>512-v*512);P.B.fillStyle='rgb(128,0,20)';P.B.fillRect(0,0,1024,512);
@@ -272,7 +272,7 @@ function drawShips(){const P=pad(1024,512),f=o=>kit(P,u=>(u+o)*512,v=>512-v*512)
   const line=(a,b,c,d,w,s)=>{for(const[g,k]of[[P.A,s],[P.B,'rgb(128,0,20)']]){g.strokeStyle=k;g.lineWidth=w;g.beginPath();g.moveTo(X(a),Y(b));g.lineTo(X(c),Y(d));g.stroke()}};
   for(let i=0;i<17;i++){const u=.22+i*.034;line(u,.105,u-.035,.045,2,'rgb(120,88,58)')}
   K.both(g=>{g.moveTo(X(.06),Y(.20));g.quadraticCurveTo(X(.12),Y(.05),X(.26),Y(.045));g.lineTo(X(.80),Y(.045));g.quadraticCurveTo(X(.92),Y(.07),X(.975),Y(.150));g.quadraticCurveTo(X(.70),Y(.105),X(.24),Y(.118));g.quadraticCurveTo(X(.14),Y(.13),X(.06),Y(.20))},rgb([.42,.27,.17]),'rgb(115,0,20)');
-  line(.10,.125,.93,.118,3,'rgb(190,150,90)');K.rect(.085,.135,.10,.050,[.56,.30,.22],.45,.08);K.win(.125,.150,.018,.022,1);
+  line(.10,.125,.93,.118,3,'rgb(190,150,90)');K.rect(.085,.135,.10,.050,[.56,.30,.22],.45,.08);K.win(.122,.147,.028,.032,1);
   line(.47,.10,.47,.66,6,'rgb(92,64,42)');line(.20,.36,.72,.90,5,'rgb(104,74,48)');
   const tri=(g)=>{g.moveTo(X(.205),Y(.355));g.lineTo(X(.715),Y(.885));g.quadraticCurveTo(X(.80),Y(.45),X(.70),Y(.165));g.quadraticCurveTo(X(.46),Y(.17),X(.205),Y(.355))};
   const gr=P.B.createLinearGradient(X(.2),0,X(.78),0);gr.addColorStop(0,'rgb(60,0,20)');gr.addColorStop(1,'rgb(215,0,20)');K.both(tri,rgb(sail),gr);
@@ -299,7 +299,7 @@ function size(){const w=innerWidth,h=innerHeight,k=Math.min(devicePixelRatio||1,
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ftx,0)}
 let last=0,tgt=null,tt=0;const T0=performance.now()-3e5;
 function frame(ms){requestAnimationFrame(frame);if(ms-last<31||document.hidden)return;const dt=Math.min(.2,(ms-last)/1000);last=ms;size();
-  if(!tgt||ms-tt>1000){tgt=target();tt=ms}
+  if(!tgt||ms-tt>1000){tgt=target();tt=ms;$('frame').style.filter='brightness('+Math.min(1.25,.42+1.35*(tgt.A[0]+tgt.A[1]+tgt.A[2])/3).toFixed(2)+')'}
   if(!cur)cur=JSON.parse(JSON.stringify(tgt));const k=1-Math.exp(-dt*1.6);for(const n in tgt)tgt[n].forEach((v,i)=>cur[n][i]=mix(cur[n][i],v,k));
   const t=((performance.now()-T0)/1000)%20000,u=P1.u,as=fw/fh,zoom=Math.max(1,as>2.1?1:1)*(as>2.1?2.1/as:1);
   gl.useProgram(P1.p);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,fw,fh);
@@ -313,7 +313,7 @@ cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListene
 
 /* ---- interface ---- */
 function label(){const p=pos(),s=station(),n=new Date();let tm='';try{tm=n.toLocaleTimeString(TR?'tr-TR':'en-GB',{hour:'2-digit',minute:'2-digit',timeZone:p.tz||undefined})}catch(e){}
-  $('title').textContent=T.title;$('now').textContent=(p.name||T.here)+' · '+tm+(s?' · '+Math.round(s[4])+'° · '+T.obs+' '+s[6]:' · '+T.old)}
+  $('title').textContent=T.title;$('now').textContent=((TR&&p.name==='Istanbul'?'İstanbul':p.name)||T.here)+' · '+tm+(s?' · '+Math.round(s[4])+'° · '+T.obs+' '+s[6]:' · '+T.old)}
 function pick(row,items,get,set){const el=$(row);el.textContent='';for(const v of items){const b=document.createElement('button');b.textContent=T[v];b.onclick=()=>{set(v);tgt=null;paint()};b.dataset.v=v;el.append(b)}el.paint=()=>[...el.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===get()))}
 pick('rt',['live','day','evening','night'],()=>mT,v=>mT=v);pick('rw',['live','clear','cloudy','rain'],()=>mW,v=>mW=v);
 [...$('rt').children][0].textContent=T.time+': '+T.live;[...$('rw').children][0].textContent=T.wx+': '+T.live;
