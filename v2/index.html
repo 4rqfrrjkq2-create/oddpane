@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oddpane</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="description" content="A window onto another place, in your own daylight and weather.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Oddpane">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0b0a09;overflow:hidden;overscroll-behavior:none;font:17px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:#f4efe6;-webkit-user-select:none;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#frame{position:fixed;inset:0;pointer-events:none;border:3.4vmin solid;border-color:#4a3524 #3a2819 #5b432e #3f2c1c;box-shadow:inset 0 0 0 .35vmin #21160d,inset 0 1.8vmin 3.4vmin rgba(0,0,0,.55),inset 0 0 1.2vmin rgba(0,0,0,.6)}
+#frame i{position:absolute;top:0;bottom:0;left:50%;width:2vmin;margin-left:-1vmin;background:linear-gradient(90deg,#2c1d12,#5a412c 35%,#4a3524 65%,#24170d);box-shadow:.5vmin 0 1.2vmin rgba(0,0,0,.45),-.2vmin 0 .8vmin rgba(0,0,0,.35)}
+@media (orientation:portrait){#frame i{display:none}}
+.noframe #frame{display:none}
+#ui{position:fixed;left:50%;bottom:calc(6vmin + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,88vw);background:rgba(20,16,12,.84);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:18px;padding:18px 20px;opacity:0;pointer-events:none;transition:opacity .45s}
+.on #ui{opacity:1;pointer-events:auto}
+#ui h1{font-size:20px;font-weight:600}
+#now{color:#cfc4b2;font-size:15px;margin:2px 0 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;align-items:center}
+button,select{font:inherit;font-size:16px;color:#f4efe6;background:#3b3026;border:1px solid #5c4c3c;border-radius:11px;min-height:44px;padding:0 14px;-webkit-appearance:none;appearance:none}
+select{flex:1;min-width:150px}
+button[aria-pressed=true]{background:#f0e4cf;color:#1d150d;border-color:#f0e4cf;font-weight:600}
+button[aria-pressed=true]::before{content:"\2713\00a0"}
+#src{font-size:13px;color:#a99c88;margin-top:12px}
+#src a{color:#d9ccb6}
+#err{position:fixed;left:10px;top:10px;font:13px monospace;white-space:pre-wrap;color:#fff;background:#400;display:none;padding:8px;z-index:9}
+</style>
+</head>
+<body class="on">
+<canvas id="c"></canvas>
+<div id="frame"><i></i></div>
+<div id="ui">
+  <h1 id="title"></h1><div id="now"></div>
+  <div class="row"><button id="geo"></button><select id="city" aria-label="City"></select></div>
+  <div class="row" id="rt"></div>
+  <div class="row" id="rw"></div>
+  <div class="row"><button id="fs"></button><button id="fr"></button></div>
+  <div id="src"></div>
+</div>
+<div id="err"></div>
+
+<script id="scene" type="x-shader">#version 300 es
+precision highp float;
+uniform vec2 uR;uniform float uT,uPan,uRain,uFog,uWind,uLit;uniform vec4 uW;uniform vec3 uDT,uOT;
+uniform sampler2D tD,tK,tN,tO,tS,tM;out vec4 o;
+float sm(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
+float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+vec3 mx(vec3 d,vec3 k,vec3 n,vec3 v){return mix(d*uDT*uW.x+k*uW.y+n*uW.z,v*uOT,uW.w);}
+vec3 foto(vec2 p){return mx(texture(tD,p).rgb,texture(tK,p).rgb,texture(tN,p).rgb,texture(tO,p).rgb);}
+vec3 gh(vec2 p,vec2 c){p=vec2(clamp(p.x,.002,.998),clamp((p.y-.375)/.625,.003,.997));return textureLod(tS,(p+vec2(c.x,1.-c.y))*.5,0.).rgb;}
+vec3 gok(vec2 p){float h=.25+.75*sm(.42,.95,p.y),t=uT/95.,a=fract(t),b=fract(t+.5),w=abs(1.-2.*a);
+  vec2 A=vec2((a-.5)*.085*h,(a-.5)*.012*h),B=vec2((b-.5)*.085*h,(b-.5)*.012*h);
+  vec3 u=mix(mx(gh(p-A,vec2(0,0)),gh(p-A,vec2(1,0)),vec3(0),gh(p-A,vec2(1,1))),mx(gh(p-B,vec2(0,0)),gh(p-B,vec2(1,0)),vec3(0),gh(p-B,vec2(1,1))),w);
+  return u+gh(p,vec2(0,1))*uW.z*(1.-uW.w);}
+void main(){
+  vec2 uv=gl_FragCoord.xy/uR;float as=uR.x/uR.y;vec2 s=(as<1.5?vec2(as/1.5,1.):vec2(1.,1.5/as))*.965;
+  vec2 q=vec2(mix(s.x*.5+.0175,1.-s.x*.5-.0175,uPan),as<1.5?.5:.47)+(uv-.5)*s;
+  vec3 m=texture(tM,q).rgb;vec3 c=foto(q);
+  float r=h2(floor(q*vec2(150.,100.)));
+  c+=vec3(1.,.57,.22)*texture(tM,q).b*uLit*(.80+.14*sin(uT*(1.7+3.*r)+r*40.)+.06*sin(uT*(7.+5.*r)));
+  c*=1.+.10*(ns(q*vec2(3.,5.)+vec2(uT*.018,0.))-.5)*uW.x*(1.-uW.w);
+  if(m.r>.003)c=mix(c,gok(q),m.r);
+  float d=clamp((.366-q.y)/.366,0.,1.),e=d+.045;
+  if(m.g>.003){
+    float wv=.55+uWind*.55,ed=sm(0.,.10,d);vec2 P=vec2((q.x-.5)/e,1./e);
+    float n1=ns(vec2(P.x*7.+uT*.16,P.y*5.+uT*.55*wv)),n2=ns(vec2(P.x*17.-uT*.30,P.y*11.+uT*.95*wv)),n3=ns(vec2(P.x*38.+uT*.5,P.y*23.+uT*1.5));
+    float am=sm(.0,.16,d);vec2 wb=vec2((n1-.5)*.010+(n2-.5)*.005,(n2-.5)*.010+(n1-.5)*.008)*e*wv;
+    float t=uT/6.5,a=fract(t),b=fract(t+.5),w=abs(1.-2.*a);vec2 v=vec2(.012,-.034)*e*wv*ed;
+    vec2 pa=q-v*(a-.5)+wb*ed,pb=q-v*(b-.5)+wb*ed+vec2(.013,0.)*ed;float top=q.y+(.366-q.y)*.5*step(q.y,.366);
+    pa.y=clamp(pa.y,.003,max(q.y,top));pb.y=clamp(pb.y,.003,max(q.y,top));
+    vec3 z=mix(foto(pa),foto(pb),w*step(.02,ed));z*=1.+((n1-.5)*.20+(n2-.5)*.22)*am*(.7+.5*uWind);
+    float gl=sm(.66,.95,n3*.55+n2*.45)*am;z+=gok(vec2(q.x,.62))*gl*.20;
+    for(int i=0;i<3;i++){float y=.012+.020*float(i)+.03*d;z+=vec3(1.,.55,.2)*textureLod(tM,vec2(q.x+(n1-.5)*.012,.372+d*.16+y),4.).b*uLit*1.0*(.35+n2)*exp(-d*6.);}
+    c=mix(c,z,m.g);}
+  vec3 hz=gok(vec2(.5+(q.x-.5)*.6,.52));
+  float ds=m.g>.5?exp(-d*4.5):mix(.80,.55,m.r);c=mix(c,hz,clamp(uFog*1.5*ds+uRain*.30*ds,0.,.93));
+  if(uRain>.01){vec2 p=vec2(uv.x*as,uv.y);float lu=dot(hz,vec3(.33));
+    for(int i=0;i<4;i++){float f=float(i);vec2 k=vec2((p.x+p.y*(.05+.05*uWind))*(95.+70.*f),p.y*(2.2-f*.3)+uT*(3.4-f*.45));
+      float id=floor(k.x),j=h2(vec2(id,f)),y=fract(k.y+j*9.),on=step(1.-.50*uRain,h2(vec2(id,f+floor(k.y+j*9.))));
+      c+=on*sm(0.,.08,y)*sm(.26,.08,y)*sm(.5,.1,abs(fract(k.x)-.5))*(lu+.03)*.055;}}
+  o=vec4(c,1.);
+}</script>
+
+<script id="glass" type="x-shader">#version 300 es
+precision highp float;uniform sampler2D uTx;uniform vec2 uR;uniform float uT,uRain;out vec4 o;
+float sm(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
+float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+vec3 stat(vec2 p,float k,float t){vec2 q=p*k;q+=.16*vec2(sin(q.y*3.1+q.x),sin(q.x*2.7));vec2 id=floor(q),f=fract(q)-.5;float a=h2(id),b=h2(id+7.1),z=h2(id+3.7);vec2 c=(vec2(a,b)-.5)*.55;
+  float li=fract(t*.045+z),r=(.05+.30*z*z)*sm(0.,.07,li)*sm(1.,.55,li)*step(1.-uRain*.30,b)+.0001;vec2 d=f-c;float m=sm(r,r*.55,length(d));return vec3(d*m/k,m);}
+vec4 slide(vec2 p,float t){vec2 g=vec2(9.,1.5),q=p*g;float c=floor(q.x),h=h2(vec2(c,3.));q.y+=t*.09*(.5+h)+h*5.;
+  vec2 id=vec2(c,floor(q.y)),f=fract(q);float n=h2(id),tt=fract(t*(.08+.05*n)+n),on=step(1.-uRain*.62,n)*(1.-sm(.9,1.,tt));
+  float yy=.92-.84*sm(0.,.9,tt),x=.5+(n-.5)*.45+sin((f.y+n)*13.)*.04;vec2 d=vec2(f.x-x,(f.y-yy)*6.);
+  float m=sm(.15,.08,length(d*vec2(1.,.8)))*on;float tr=sm(.09,.03,abs(f.x-x))*step(yy,f.y)*sm(1.,yy,f.y)*on;return vec4(d*m/9.,m,tr);}
+void main(){vec2 uv=gl_FragCoord.xy/uR;vec3 c;
+  if(uRain>.01){vec2 p=vec2(uv.x*uR.x/uR.y,uv.y);vec3 a=stat(p,17.,uT),b=stat(p+4.7,37.,uT*1.3);vec4 s=slide(p,uT);
+    float cl=clamp(a.z+b.z+s.z+s.w,0.,1.);vec2 of=(a.xy*5.2+b.xy*5.+s.xy*3.4);float l=1.25*uRain*(1.-cl);vec2 e=1.6/uR*exp2(l);
+    vec2 u=uv-of*vec2(uR.y/uR.x,1.)*2.;
+    c=textureLod(uTx,u,l).rgb*2.;for(int i=0;i<8;i++){float an=float(i)*.7854+.3;c+=textureLod(uTx,u+vec2(cos(an),sin(an))*e*1.5,l).rgb;}c/=10.;
+    float m=max(a.z,max(b.z,s.z));c*=1.-.16*m*sm(.015,-.02,(a.y+b.y+s.y))+.10*m*sm(0.,.02,(a.y+b.y+s.y));}
+  else c=textureLod(uTx,uv,0.).rgb;
+  vec2 v=uv-.5;c*=1.-dot(v,v)*.34;c=c/(1.+max(c-.82,0.)*.9);
+  c+=(h2(gl_FragCoord.xy+fract(uT)*61.)-.5)/255.*1.6;o=vec4(c,1.);}</script>
+
+<script>
+'use strict';
+const $=i=>document.getElementById(i),Q=new URLSearchParams(location.search);
+const fail=m=>{$('err').style.display='block';$('err').textContent+=m+'\n';document.title='ERR'};
+window.onerror=(m,s,l)=>fail(m+' @'+l);
+const TR=(navigator.language||'').startsWith('tr')&&Q.get('lang')!=='en'||Q.get('lang')==='tr';
+document.documentElement.lang=TR?'tr':'en';
+const T=TR?{title:'İstanbul, 1453',geo:'Konumumu kullan',fs:'Tam ekran',fr:'Çerçeve',live:'Canlı',day:'Gündüz',evening:'Akşam',night:'Gece',clear:'Açık',cloudy:'Bulutlu',rain:'Yağmurlu',time:'Saat',wx:'Hava',here:'Bulunduğun yer',old:'hava bilgisi şu an güncel değil',src:'Hava gözlemi: Iowa Environmental Mesonet (METAR). Yalnız en yakın havaalanlarının kodu sorulur, tam konumun gönderilmez.',deny:'Konum izni yok, listeden şehir seç.',obs:'gözlem'}
+:{title:'Constantinople, 1453',geo:'Use my location',fs:'Full screen',fr:'Frame',live:'Live',day:'Day',evening:'Evening',night:'Night',clear:'Clear',cloudy:'Cloudy',rain:'Rain',time:'Time',wx:'Weather',here:'Your location',old:'weather is not current right now',src:'Weather observations: Iowa Environmental Mesonet (METAR). Only the codes of the nearest airports are requested, never your exact location.',deny:'No location permission. Pick a city instead.',obs:'observed'};
+const CITIES=[['Istanbul',41.01,28.98,'Europe/Istanbul'],['Ankara',39.93,32.86,'Europe/Istanbul'],['Izmir',38.42,27.14,'Europe/Istanbul'],['Amsterdam',52.37,4.9,'Europe/Amsterdam'],['Athens',37.98,23.73,'Europe/Athens'],['Auckland',-36.85,174.76,'Pacific/Auckland'],['Berlin',52.52,13.4,'Europe/Berlin'],['Buenos Aires',-34.6,-58.38,'America/Argentina/Buenos_Aires'],['Cape Town',-33.92,18.42,'Africa/Johannesburg'],['Chicago',41.88,-87.63,'America/Chicago'],['Dubai',25.2,55.27,'Asia/Dubai'],['Hong Kong',22.32,114.17,'Asia/Hong_Kong'],['London',51.51,-.13,'Europe/London'],['Los Angeles',34.05,-118.24,'America/Los_Angeles'],['Madrid',40.42,-3.7,'Europe/Madrid'],['Mexico City',19.43,-99.13,'America/Mexico_City'],['Milan',45.46,9.19,'Europe/Rome'],['Mumbai',19.08,72.88,'Asia/Kolkata'],['New York',40.71,-74.01,'America/New_York'],['Paris',48.86,2.35,'Europe/Paris'],['Rome',41.9,12.5,'Europe/Rome'],['San Francisco',37.77,-122.42,'America/Los_Angeles'],['São Paulo',-23.55,-46.63,'America/Sao_Paulo'],['Seoul',37.57,126.98,'Asia/Seoul'],['Singapore',1.35,103.82,'Asia/Singapore'],['Stockholm',59.33,18.07,'Europe/Stockholm'],['Sydney',-33.87,151.21,'Australia/Sydney'],['Tokyo',35.68,139.69,'Asia/Tokyo'],['Toronto',43.65,-79.38,'America/Toronto']];
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('op.'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('op.'+k,JSON.stringify(v))}catch(e){}}};
+let place=store.get('place',null),mT=Q.get('t')||'live',mW=Q.get('w')||'live',data=null;
+const pos=()=>place||{lat:41.01,lon:28.98,name:'Istanbul',tz:'Europe/Istanbul'};
+
+/* ---- sun and moon, low precision ---- */
+const R=Math.PI/180;
+function altaz(d,ra,dec,la,lo){const H=((18.697374558+24.06570982441908*d)%24*15+lo)*R-ra,f=la*R;
+  return{el:Math.asin(Math.sin(f)*Math.sin(dec)+Math.cos(f)*Math.cos(dec)*Math.cos(H))/R,az:(Math.atan2(-Math.sin(H),Math.tan(dec)*Math.cos(f)-Math.sin(f)*Math.cos(H))/R+360)%360}}
+function astro(ms,la,lo){const d=ms/864e5+2440587.5-2451545,e=23.439*R,g=(357.529+.98560028*d)*R,L=(280.459+.98564736*d+1.915*Math.sin(g)+.02*Math.sin(2*g))*R;
+  const s=altaz(d,Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),Math.asin(Math.sin(e)*Math.sin(L)),la,lo);
+  const M=(134.963+13.064993*d)*R,l=(218.316+13.176396*d+6.289*Math.sin(M))*R,b=5.128*Math.sin((93.272+13.22935*d)*R)*R;
+  const m=altaz(d,Math.atan2(Math.sin(l)*Math.cos(e)-Math.tan(b)*Math.sin(e),Math.cos(l)),Math.asin(Math.sin(b)*Math.cos(e)+Math.cos(b)*Math.sin(e)*Math.sin(l)),la,lo);
+  return{s,m,k:(1-Math.cos(l-L))/2}}
+
+/* ---- weather: public-domain METAR via the Iowa Environmental Mesonet, read straight from the browser ---- */
+const API='https://mesonet.agron.iastate.edu/api/1/currents.json?station=',OK={SKC:0,CLR:0,NCD:0,CAVOK:0,NSC:5,FEW:20,SCT:42,BKN:72,OVC:100,VV:100};
+let ST=null,busy=0;
+function ev(w){w=(w||'').toUpperCase();if(/(^|\s)[+-]?TS/.test(w))return 6;if(/SN|SG|PL|GS/.test(w))return 4;const r=w.split(/\s+/).find(x=>/RA|DZ|UP/.test(x)&&!/^VC/.test(x));if(r)return r[0]==='+'?3:/^-|DZ/.test(r)?1:2;return/(^|\s)(FZ)?FG/.test(w)?5:0}
+async function load(){const my=++busy,p=pos();try{ST=ST||await(await fetch('stations.json')).json();
+  const n=ST.map(s=>{const dx=((s[2]-p.lon+540)%360-180)*Math.cos(p.lat*R),dy=s[1]-p.lat;return[dx*dx+dy*dy,s]}).filter(a=>a[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,8);
+  if(!n.length)return;const r=await fetch(API+n.map(a=>a[1][0]).join('&station='));if(!r.ok)return;const j=await r.json();if(my!==busy)return;
+  const L=[];for(const x of j.data){const t=Date.parse(x.utc_valid)/1000;if(!t||x.tmpf==null)continue;const sk=[x.skyc1,x.skyc2,x.skyc3,x.skyc4].filter(Boolean),raw=x.raw||'';
+    if(!sk.length&&!/CAVOK|NCD|NSC|CLR|SKC/.test(raw))continue;L.push([x.lat,x.lon,Math.max(0,...sk.map(k=>OK[k.trim()]??0)),ev(x.wxcodes),(x.tmpf-32)/1.8,x.sknt||0,x.station,t])}
+  if(L.length){data={t:Date.now()/1000,s:L};store.set('wx',data);tgt=null}}catch(e){}label()}
+function station(){if(!data)return null;const p=pos(),now=Date.now()/1000;let b=null,bd=1e9;
+  for(const s of data.s){if(now-s[7]>10800)continue;const dy=s[0]-p.lat,dx=((s[1]-p.lon+540)%360-180)*Math.cos(p.lat*R),d=dx*dx+dy*dy;if(d<bd){bd=d;b=s}}
+  return bd<9?b:null}
+function weather(){if(mW==='clear')return{c:.06,r:0,f:0,w:.3};if(mW==='cloudy')return{c:1,r:0,f:.03,w:.6};if(mW==='rain')return{c:1,r:.8,f:.10,w:.9};
+  const s=station();if(!s)return{c:.25,r:0,f:0,w:.4};
+  const r=[0,.35,.65,1,0,0,.85][s[3]]||0;return{c:Math.max(s[2]/100,r?0.9:0,s[3]===4?.95:0),r,f:s[3]===5?.55:s[3]===4?.2:r*.12,w:Math.min(1.4,s[5]/18)}}
+
+/* ---- which photograph, how much ---- */
+const mix=(a,b,t)=>a+(b-a)*t,st=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},m3=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
+function target(){const p=pos(),a=astro(Date.now(),p.lat,p.lon),w=weather();let e=a.s.el,az=a.s.az;
+  if(mT==='day'){e=38;az=150}if(mT==='evening'){e=-1.5;az=247}if(mT==='night'){e=-24;az=330}
+  const n=st(-4,-12,e);let g=st(-1,10,e),k=Math.max(0,1-g-n);let DT=[1,1,1];
+  if(az<180){DT=m3([.36,.38,.52],[1,1,1],st(-9,9,e));g+=k;k=0}
+  const ov=st(.42,.97,w.c);let OT=e>-3?m3([.56,.58,.66],[1,1,1],st(-3,9,e)):m3([.30,.36,.49],[.56,.58,.66],st(-12,-3,e));OT=OT.map(v=>v*(1-.16*w.r));
+  const L=(DT[1]*g+.45*k+.13*n)*(1-ov)+OT[1]*ov;
+  return{W:[g,k,n,ov],DT,OT,Rain:[w.r],Fog:[w.f],Wind:[w.w],Lit:[Math.max(st(5,-6,e),ov*st(12,0,e)*.7,ov*.10)*.95*(1+.9*w.r)],A:[L,L,L]}}
+
+/* ---- GL ---- */
+const cv=$('c'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:Q.has('t')});
+if(!gl)fail('WebGL 2 is not available in this browser.');
+function prog(id){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,'#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'],[gl.FRAGMENT_SHADER,$(id).textContent.trim()]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))fail(id+': '+gl.getShaderInfoLog(h));gl.attachShader(p,h)}
+  gl.bindAttribLocation(p,0,'a');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))fail(id+' link: '+gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return{p,u}}
+let P1,P2,fbo,ftx,fw=0,fh=0,cur=null,IM=null;
+const F=['d.jpg','k.jpg','n.jpg','o.jpg','gok.jpg','maske.png'],U=['tD','tK','tN','tO','tS','tM'];
+const pics=()=>Promise.all(F.map(f=>new Promise((y,n)=>{const i=new Image();i.onload=()=>y(i);i.onerror=()=>n(new Error(f));i.src=f})));
+function tex(unit,src){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE)}
+function init(){P1=prog('scene');P2=prog('glass');const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  IM.forEach((x,i)=>tex(i,x));fbo=gl.createFramebuffer();fw=0}
+function size(){const w=innerWidth,h=innerHeight,k=Math.min(devicePixelRatio||1,Math.sqrt(2.1e6/(w*h)));const a=Math.round(w*k),b=Math.round(h*k);if(a===fw&&b===fh)return;fw=a;fh=b;cv.width=a;cv.height=b;
+  if(ftx)gl.deleteTexture(ftx);ftx=gl.createTexture();gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,ftx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,a,b,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(const x of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,x,gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ftx,0)}
+let last=0,tgt=null,tt=0;const T0=performance.now()-3e5;
+function frame(ms){requestAnimationFrame(frame);if(ms-last<31||document.hidden)return;const dt=Math.min(.2,(ms-last)/1000);last=ms;size();
+  if(!tgt||ms-tt>1000){tgt=target();tt=ms;$('frame').style.filter='brightness('+Math.min(1.25,.42+1.35*(tgt.A[0]+tgt.A[1]+tgt.A[2])/3).toFixed(2)+')'}
+  if(!cur)cur=JSON.parse(JSON.stringify(tgt));const k=1-Math.exp(-dt*1.6);for(const n in tgt)tgt[n].forEach((v,i)=>cur[n][i]=mix(cur[n][i],v,k));
+  const t=((performance.now()-T0)/1000)%6175,u=P1.u,as=fw/fh;
+  gl.useProgram(P1.p);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,fw,fh);
+  gl.uniform2f(u.uR,fw,fh);gl.uniform1f(u.uT,t);gl.uniform1f(u.uPan,as<1?.16:.42);U.forEach((n,i)=>gl.uniform1i(u[n],i));
+  gl.uniform4fv(u.uW,cur.W);gl.uniform3fv(u.uDT,cur.DT);gl.uniform3fv(u.uOT,cur.OT);for(const n of['Rain','Fog','Wind','Lit'])gl.uniform1f(u['u'+n],cur[n][0]);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.activeTexture(gl.TEXTURE7);if(cur.Rain[0]>.01)gl.generateMipmap(gl.TEXTURE_2D);else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);if(cur.Rain[0]>.01)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.useProgram(P2.p);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,fw,fh);gl.uniform1i(P2.u.uTx,7);gl.uniform2f(P2.u.uR,fw,fh);gl.uniform1f(P2.u.uT,t);gl.uniform1f(P2.u.uRain,cur.Rain[0]);gl.drawArrays(gl.TRIANGLES,0,3)}
+cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>{ftx=null;if(IM)init()});
+
+/* ---- interface ---- */
+function label(){const p=pos(),s=station(),n=new Date();let tm='';try{tm=n.toLocaleTimeString(TR?'tr-TR':'en-GB',{hour:'2-digit',minute:'2-digit',timeZone:p.tz||undefined})}catch(e){}
+  $('title').textContent=T.title;$('now').textContent=((TR&&p.name==='Istanbul'?'İstanbul':p.name)||T.here)+' · '+tm+(s?' · '+Math.round(s[4])+'° · '+T.obs+' '+s[6]:' · '+T.old)}
+function pick(row,items,get,set){const el=$(row);el.textContent='';for(const v of items){const b=document.createElement('button');b.textContent=T[v];b.onclick=()=>{set(v);tgt=null;paint()};b.dataset.v=v;el.append(b)}el.paint=()=>[...el.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===get()))}
+pick('rt',['live','day','evening','night'],()=>mT,v=>mT=v);pick('rw',['live','clear','cloudy','rain'],()=>mW,v=>mW=v);
+[...$('rt').children][0].textContent=T.time+': '+T.live;[...$('rw').children][0].textContent=T.wx+': '+T.live;
+$('geo').textContent=T.geo;$('fs').textContent=T.fs;$('fr').textContent=T.fr;$('src').textContent='';{const a=document.createElement('a');a.href='https://mesonet.agron.iastate.edu/';a.target='_blank';a.rel='noopener';a.textContent=T.src;$('src').append(a)}
+const sel=$('city');CITIES.forEach((c,i)=>{const o=document.createElement('option');o.value=i;o.textContent=c[0];sel.append(o)});sel.value=Math.max(0,CITIES.findIndex(c=>c[0]===pos().name));
+sel.onchange=()=>{const c=CITIES[sel.value];place={lat:c[1],lon:c[2],name:c[0],tz:c[3]};store.set('place',place);tgt=null;label();wake();load()};
+$('geo').onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(g=>{place={lat:+g.coords.latitude.toFixed(2),lon:+g.coords.longitude.toFixed(2),name:'',tz:''};store.set('place',place);tgt=null;label();load()},()=>{$('now').textContent=T.deny},{maximumAge:6e5,timeout:15000}):$('now').textContent=T.deny;
+$('fs').onclick=()=>{const d=document,e=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const f=e.requestFullscreen||e.webkitRequestFullscreen;f&&f.call(e)}};
+if(navigator.standalone)$('fs').style.display='none';
+let fr=Q.get('frame')?Q.get('frame')==='1':store.get('frame2',false);$('fr').onclick=()=>{fr=!fr;store.set('frame2',fr);paint()};
+function paint(){$('rt').paint();$('rw').paint();$('fr').setAttribute('aria-pressed',fr);document.body.classList.toggle('noframe',!fr);wake()}
+let hid;function wake(){document.body.classList.add('on');clearTimeout(hid);hid=setTimeout(()=>document.body.classList.remove('on'),12000);label()}
+cv.addEventListener('click',()=>{if(document.body.classList.contains('on')){clearTimeout(hid);document.body.classList.remove('on')}else wake();awake()});
+let lock=null;async function awake(){try{if('wakeLock'in navigator&&!document.hidden&&(!lock||lock.released))lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){awake();if(!data||Date.now()/1000-data.t>3600)load()}});
+data=store.get('wx',null);paint();if(Q.get('ui')==='0')document.body.classList.remove('on');
+if(gl)pics().then(x=>{IM=x;init();requestAnimationFrame(frame)}).catch(e=>fail('image: '+e.message));
+load();awake();setInterval(()=>{if(!document.hidden)load()},25*6e4+Math.random()*3e5);
+</script>
+</body>
+</html>
