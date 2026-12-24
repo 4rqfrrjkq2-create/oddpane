@@ -2,5 +2,5 @@ Oddpane v3 - third-party components
 three.js 0.180 - MIT License - Copyright (c) 2010-2025 three.js authors - https://github.com/mrdoob/three.js/blob/dev/LICENSE
 meshoptimizer decoder - MIT License - Copyright (c) 2016-2025 Arseny Kapoulkine
 MediaPipe Tasks Vision 1.5.0 and Face Landmarker model - Apache License 2.0 - Google - https://www.apache.org/licenses/LICENSE-2.0
-Rocks, plant and surface textures - Poly Haven - CC0 1.0 - https://polyhaven.com/license
+Rocks and surface textures - Poly Haven - CC0 1.0 - https://polyhaven.com/license
 The Mars scene is computer generated. It is not a photograph and is not affiliated with any space agency.
