@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<!-- connect-src none: this page has no way to send the photo anywhere -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex"><link rel="icon" href="../icon.png"><title>Melt &amp; Pour · Oddpane</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#ece5d8;color:#2b2320;font:18px/1.4 "Avenir Next",Avenir,system-ui,sans-serif;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#card{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 18px);background:#fffaf1;border-radius:22px;padding:24px 22px 22px;text-align:center}
+h1{font-size:34px;line-height:1.05;font-weight:700;margin-bottom:8px}#p{font-size:18px;max-width:320px;margin:0 auto 18px;text-wrap:balance}
+.b{display:inline-block;font:600 18px "Avenir Next",Avenir,system-ui,sans-serif;color:#fffaf1;background:#2b2320;border:0;border-radius:14px;padding:14px 20px;margin:3px}.o{background:#e2d7c5;color:#2b2320}.b:active{transform:translateY(2px)}
+#bar{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 18px);text-align:center}#hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 20px);text-align:center}#hint span{background:#fffaf1;border-radius:12px;padding:8px 14px}[hidden]{display:none!important}
+</style></head><body><canvas></canvas>
+<div id="hint" hidden><span></span></div>
+<div id="card"><h1>Melt &amp; Pour</h1><p id="p">Pick a photo. It melts, and you pour it out by tipping the phone. It never leaves your device.</p><div id="b1"><label class="b">Choose a photo<input id="file" type="file" accept="image/*" hidden></label><button class="b o" id="sample">Use the sample</button></div><div id="b2" hidden><button class="b" id="melt">Melt it</button><button class="b o" id="other">Another photo</button></div></div>
+<div id="bar" hidden><button class="b" id="refill">Refill</button><button class="b o" id="fresh">New photo</button></div>
+<script src="tilt.js"></script>
+<script>
+const $ = i => document.getElementById(i), cv = document.querySelector('canvas'), gl = cv.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) { $('p').textContent = 'This browser cannot draw the liquid. Try Safari on a newer phone.'; $('b1').hidden = true; throw 0 }
+const V = `#version 300 es
+in vec2 a;out vec2 u;void main(){u=a*.5+.5;gl_Position=vec4(a,0,1);}`;
+const LIB = `#version 300 es
+precision highp float;precision highp sampler2D;in vec2 u;out vec4 o;uniform sampler2D S,P;uniform vec2 G,N;uniform float dt,heat,asp;
+float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+// bilinear read; displacement is weighted by thickness so empty cells never tint the liquid
+vec4 st(vec2 q){if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return vec4(0);vec2 t=q*N-.5,f=fract(t);ivec2 i=ivec2(floor(t)),m=ivec2(N)-1;vec3 r=vec3(0);float w=0.,h=0.;
+for(int k=0;k<4;k++){ivec2 c=ivec2(k&1,k>>1);vec4 s=texelFetch(S,clamp(i+c,ivec2(0),m),0);float b=(c.x==1?f.x:1.-f.x)*(c.y==1?f.y:1.-f.y);h+=b*s.b;b*=s.b+1e-5;r.xy+=b*s.xy;w+=b;}return vec4(r.xy/w,h,1);}
+float hh(vec2 q){return texture(S,q).b;}
+`;
+const SIM = LIB + `
+float sp(vec2 q){if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;vec4 s=texture(S,q);vec2 m=(q+s.xy)*vec2(1,asp);float n=ns(m*6.)*.86+ns(m*17.+9.)*.14,l=dot(texture(P,q+s.xy).rgb,vec3(.3,.6,.1));
+return smoothstep(n*.7,n*.7+.3,heat)*mix(.3,1.6,n)*mix(1.25,.8,l)*min(s.b*(.12+s.b),2.4);}
+void main(){vec2 q=u-G*dt*1.6;for(int i=0;i<3;i++)q=u-G*dt*sp(q);vec4 s=st(q);float g=length(G);
+if(g>.001){vec2 e=G/g*3./N.y;s.b*=clamp(1.-dt*g*(sp(q+e)-sp(q-e))/(6./N.y),.96,1.04);}
+vec2 d=1./N;float av=(hh(q+vec2(d.x,0))+hh(q-vec2(d.x,0))+hh(q+vec2(0,d.y))+hh(q-vec2(0,d.y)))*.25;s.b=mix(s.b,av,.45*heat);
+if(s.b<.012)s.b=0.;o=vec4(s.xy+q-u,min(s.b,2.6),1);}`;
+const DRAW = LIB + `
+void main(){vec4 s=st(u);vec2 d=1.6/N;vec2 g=vec2(hh(u+vec2(d.x,0))-hh(u-vec2(d.x,0)),hh(u+vec2(0,d.y))-hh(u-vec2(0,d.y)));
+float sh=smoothstep(0.,.6,hh(u+vec2(-.008*asp,.008)));vec3 bg=vec3(.925,.898,.847)*(1.-.32*sh)-(hs(u*N)-.5)*.012;
+vec3 c=texture(P,clamp(u+s.xy,0.,1.)).rgb;vec3 n=normalize(vec3(-g*1.5,1.));float k=dot(n,normalize(vec3(-.5,.7,.9)))/.72;
+c*=mix(1.,clamp(k,.55,1.35),heat);c+=heat*.55*smoothstep(.93,.995,dot(n,normalize(vec3(-.55,.75,.8))));
+o=vec4(mix(bg,c,smoothstep(.02,.14,s.b)),1);}`;
+const CNT = LIB + `void main(){o=vec4(min(st(u).b/2.6,1.),0,0,1);}`;
+const prog = f => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, V], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h) } gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p); const u = {}; for (const n of ['S', 'P', 'G', 'N', 'dt', 'heat', 'asp']) u[n] = gl.getUniformLocation(p, n); return { p, u } };
+const sim = prog(SIM), show = prog(DRAW), count = prog(CNT);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const tex = (w, h, f, i, t) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, f, w, h, 0, i, t, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); const b = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0); return { x, b, w, h } };
+let A, B, W, H, heat = 0, melting = false, src = null, gx = 0, gy = 0, drag = null, sensor = false, stat = { left: 1, cx: .5, cy: .5 };
+const photo = gl.createTexture(), small = tex(48, 48, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), buf = new Uint8Array(48 * 48 * 4);
+function sample() {
+  const c = document.createElement('canvas'), w = c.width = 800, h = c.height = 1730, x = c.getContext('2d'), B = ['#2d6a8e', '#e9d9a6', '#e2703f', '#f3b13c', '#b93a4a'];
+  for (let i = 0; i < 24; i++) { x.fillStyle = B[i % 5]; x.beginPath(); x.moveTo(400, 760); x.arc(400, 760, 1500, i * Math.PI / 12, (i + 1) * Math.PI / 12); x.fill() }
+  x.fillStyle = '#c98d4b'; x.beginPath(); x.moveTo(190, 900); x.lineTo(610, 900); x.lineTo(400, 1560); x.fill(); x.strokeStyle = '#8e5a2a'; x.lineWidth = 9; x.save(); x.clip(); for (let i = -9; i < 14; i++) { x.beginPath(); x.moveTo(i * 62, 880); x.lineTo(i * 62 + 380, 1580); x.moveTo(i * 62 + 380, 880); x.lineTo(i * 62, 1580); x.stroke() } x.restore();
+  for (const [a, b, r, k] of [[290, 800, 150, '#f6e8cf'], [510, 800, 150, '#7b3f35'], [400, 600, 175, '#f59aa5']]) { x.fillStyle = k; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(a - r * .35, b - r * .4, r * .22, 0, 7); x.fill() }
+  x.fillStyle = '#2b2320'; for (const a of [345, 455]) { x.beginPath(); x.arc(a, 590, 17, 0, 7); x.fill() } x.lineWidth = 12; x.strokeStyle = '#2b2320'; x.beginPath(); x.arc(400, 620, 52, .3, 2.84); x.stroke(); x.fillStyle = '#c2233b'; x.beginPath(); x.arc(400, 412, 42, 0, 7); x.fill(); return c;
+}
+function load(s) {
+  src = s; const d = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d;
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const k = Math.max(c.width / s.width, c.height / s.height); c.getContext('2d').drawImage(s, (c.width - s.width * k) / 2, (c.height - s.height * k) / 2, s.width * k, s.height * k);
+  gl.bindTexture(gl.TEXTURE_2D, photo); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+  for (const [q, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, q, v);
+  for (const t of [A, B]) if (t) { gl.deleteTexture(t.x); gl.deleteFramebuffer(t.b) } const n = 240, m = Math.round(n * H / W); [A, B] = [0, 1].map(() => tex(n, m, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT)); full();
+}
+function full() { heat = 0; melting = false; for (const t of [A, B]) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.b); gl.clearColor(0, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT) } stat = { left: 1, cx: .5, cy: .5 } }
+function pass(q, to, dt) { gl.useProgram(q.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.b : null); gl.viewport(0, 0, to ? to.w : cv.width, to ? to.h : cv.height); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.x); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, photo); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(q.u.S, 0); gl.uniform1i(q.u.P, 1); gl.uniform2f(q.u.G, gx * .32 * H / W, -gy * .32); gl.uniform2f(q.u.N, A.w, A.h); gl.uniform1f(q.u.dt, dt); gl.uniform1f(q.u.heat, heat); gl.uniform1f(q.u.asp, H / W); gl.drawArrays(gl.TRIANGLES, 0, 3) }
+function measure() { pass(count, small, 0); gl.readPixels(0, 0, 48, 48, gl.RGBA, gl.UNSIGNED_BYTE, buf); let s = 0, x = 0, y = 0; for (let i = 0; i < 2304; i++) { const v = buf[i * 4]; s += v; x += v * (i % 48 + .5) / 48; y += v * (1 - (Math.floor(i / 48) + .5) / 48) } stat = { left: s / 2304 / 98, cx: s ? x / s : .5, cy: s ? y / s : .5 } }
+const ui = m => { $('card').hidden = m === 'run'; $('bar').hidden = m !== 'run'; $('hint').hidden = m !== 'run'; $('b1').hidden = m !== 'pick'; $('b2').hidden = m !== 'ready'; document.querySelector('h1').hidden = m === 'ready'; $('p').textContent = m === 'ready' ? 'Hold the phone level, then melt it.' : 'Pick a photo. It melts, and you pour it out by tipping the phone. It never leaves your device.' };
+const say = t => { const e = $('hint').firstChild; $('hint').hidden = !t; if (t && e.textContent !== t) e.textContent = t };
+$('file').onchange = e => { const f = e.target.files[0]; if (!f) return; const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { load(i); URL.revokeObjectURL(u); ui('ready') }; i.onerror = () => { URL.revokeObjectURL(u); $('p').textContent = 'That file could not be opened. Try another photo.' }; i.src = u; e.target.value = '' };
+$('sample').onclick = () => { load(sample()); ui('ready') }; $('other').onclick = $('fresh').onclick = () => { load(sample()); ui('pick') };
+$('melt').onclick = async () => { $('melt').disabled = true; const r = await Tilt.start(); $('melt').disabled = false; sensor = r === 'ok'; ui('run'); melting = true; if (r === 'denied') say('No motion access. Drag to pour instead.') };
+$('refill').onclick = () => { full(); melting = true };
+cv.onpointerdown = e => drag = [e.clientX, e.clientY]; cv.onpointermove = e => { if (drag && !sensor) { gx = Math.max(-1, Math.min(1, (e.clientX - drag[0]) / 120)); gy = Math.max(-1, Math.min(1, (e.clientY - drag[1]) / 120)) } }; onpointerup = onpointercancel = () => { drag = null; if (!sensor) gx = gy = 0 };
+load(sample()); let last = performance.now(), tick = 0;
+(function loop(now) {
+  const dt = Math.min(.05, Math.max(.001, (now - last) / 1000)); last = now;
+  if (sensor) { const dead = Math.hypot(Tilt.x, Tilt.y) < .035; gx = dead ? 0 : Tilt.x; gy = dead ? 0 : Tilt.y }
+  if (melting) {
+    heat = Math.min(1, heat + dt / 2.5); const n = dt > .024 ? 2 : 1; for (let i = 0; i < n; i++) { pass(sim, B, dt / n);[A, B] = [B, A] }
+    if ((tick += dt) > .4) { tick = 0; measure(); say(stat.left < .05 ? 'All poured out.' : heat < 1 ? 'Melting…' : !gx && !gy ? sensor ? 'Tip the phone to pour' : 'No motion sensor. Drag to pour' : '') }
+  }
+  pass(show, null, 0); requestAnimationFrame(loop);
+})(last);
+window.__s = () => ({ heat: +heat.toFixed(2), left: +stat.left.toFixed(2), cx: +stat.cx.toFixed(2), cy: +stat.cy.toFixed(2), gx: +gx.toFixed(2), gy: +gy.toFixed(2), sensor });
+</script></body></html>
