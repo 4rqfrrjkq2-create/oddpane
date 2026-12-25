@@ -148,9 +148,9 @@ function ic(g,S){g.save();g.beginPath();g.rect(-55,-140,110,140);g.clip();
  if(S.L>.01){kut(g,-55,-140,110,140,rg(g,14,-100,125,'#ffe9b0','#ffc766','#e8954100'.slice(0,7),'#a9562c'));
   kut(g,-55,-122,27,122,'#8a45223d');kut(g,-30,-122,2.5,122,'#8a452255');
   ciz(g,1.2,'#6b3420',-15,-141,-15,-127);yol(g,'M-25,-117Q-24,-128 -15,-128Q-6,-128 -5,-117Z','#7a3d22');dai(g,-15,-117,7,2.6,'#fffbe8');g.save();g.globalCompositeOperation='lighter';kut(g,-70,-172,110,110,rg(g,-15,-117,46,'#fff0b088','#ffd98022','#ffd98000'));g.restore();
-  for(const k of S.kisi)kisi(g,k);
+  for(const k of S.kisi)kisi(g,k);if(S.bavul)bavul(g,S.bavul.x);
   for(const[x,w]of[[-55,8],[47,8]]){kut(g,x,-140,w,140,'#cc7a42');for(let i=1;i<w;i+=3)kut(g,x+i,-140,1,140,'#a3572c')}
-  if(S.bavul)bavul(g,S.bavul.x);if(S.kopek)kopek(g,S.kopek);
+  if(S.kopek)kopek(g,S.kopek);
   if(S.not){kagit(g,S.not);if(S.not.p>.45)for(const k of S.kisi)for(const i of[2,6])if(k.kol[i+1]<-48&&k.el<.02){const x=k.x+k.kol[i];dai(g,x,-62.5,6.2,4.4,YU);for(let a=0;a<4;a++)ciz(g,2.9,YU,x-4.5+a*3,-62,x-4.5+a*3,-56.5-(a===0||a===3?1.2:0));for(let a=0;a<3;a++)ciz(g,.5,'#2c1f2c',x-3+a*3,-60.5,x-3+a*3,-57.5)}}}
  if(S.L<.999){g.globalAlpha=1-Math.max(0,S.L);kut(g,-55,-140,110,140,lg(g,0,-140,0,0,'#0a1124','#141d3b'));g.globalAlpha=1}
  g.fillStyle='#ffffff0d';g.beginPath();g.moveTo(-20,-140);g.lineTo(6,-140);g.lineTo(-44,0);g.lineTo(-70,0);g.fill();g.restore()}
@@ -198,9 +198,9 @@ async function gece(n){D.n=n;sakla();const h=HIK[n-1],k=yeni(10);alt();
  if(c2){await yazdi(k);await notTut(c2,[k]);await oku(9000);await notIndir([k])}
  else{await bekle(500);alt(satir('don'));await tw(k,{don:1},3400);await bekle(2200);alt()}
  if(n===1){tw(S.kopek,{egik:0},500);await yazdi(k)}
- if(n===2){kamGit(salla,1900);tw(cer,{ust:1},1900);tw(k,{x:4,prof:1},900);tw(S.kopek,{up:1},1500);await bekle(900);tw(k,{kol:poz('salla',k),el:1},700);await bekle(500);alt(satir('s1'));await bekle(2900);alt(satir('s2'));await oku(6500);alt();tw(k,{prof:0,el:0,x:10,kol:poz('dur',k)},900);tw(S.kopek,{up:0},900);tw(cer,{ust:0},1500);await kamGit(yakin,1500);await yazdi(k)}
+ if(n===2){kamGit(salla,1900);tw(k,{x:4,prof:1},900);tw(S.kopek,{up:1},1500);await bekle(900);tw(k,{kol:poz('salla',k),el:1},700);await bekle(500);alt(satir('s1'));await bekle(2900);alt(satir('s2'));await oku(6500);alt();tw(k,{prof:0,el:0,x:10,kol:poz('dur',k)},900);tw(S.kopek,{up:0},900);await kamGit(yakin,1500);await yazdi(k)}
  if(n<3){await notTut(h.son,[k]);await oku(8000)}
- else{await isik(0);await bekle(2000);const a=yeni(-9),b=yeni(25,{sapka:1});S={L:0,kisi:[b,a],kopek:{x:-37,up:0,egik:0}};await isik(1);await bekle(2600);await notTut(h.son,[a,b],['teksol','teksag']);await oku(8000)}
+ else{await isik(0);await bekle(2000);const a=yeni(-11),b=yeni(23,{sapka:1});S={L:0,kisi:[b,a],kopek:{x:-37,up:0,egik:0}};await isik(1);await bekle(2600);await notTut(h.son,[a,b],['teksol','teksag']);await oku(8000)}
  await isik(0);S.not=null;S.kisi=[];S.kopek=null;D.son=n;D.gun=gun();sakla();await bekle(700);await kamGit(genis,2600);bitti(n)}
 function bitti(n){const yeniden=()=>bitti(n);if(n<3)alt(satir('yarin'),el('button','dugme',m('gec'),()=>gece(n+1)),dilBtn(yeniden));else alt(satir('yakin'),el('button','link',m('bas'),()=>{D={sec:{},dil:D.dil};sakla();S={L:1,kisi:[],kopek:null};sec(1)}),dilBtn(yeniden))}
 function sec(n){const ks=el('div','kartlar');for(const t of['k','e']){const b=el('button','kart','',()=>{D.k=t;sakla();gece(n)}),k=el('canvas');k.width=276;k.height=309;const g=k.getContext('2d');g.scale(2.76,2.76);g.translate(50,126);ic(g,{L:1,kisi:[yeni(0,{tip:t})]});b.append(k,m(t));ks.append(b)}alt(satir('kim'),ks,dilBtn(()=>sec(n)))}
